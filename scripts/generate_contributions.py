@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import argparse
 import html
 import os
@@ -5,6 +7,7 @@ import re
 import subprocess
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -46,15 +49,22 @@ MONTH_ABBR = [
 
 
 def fetch_url(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+        },
+    )
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:
             return resp.read().decode("utf-8", errors="replace")
     except Exception:
         out = subprocess.check_output(
-            ["curl", "-fsSL", "-A", USER_AGENT, url],
+            ["curl", "-fsSL", "-H", "Cache-Control: no-cache", "-A", USER_AGENT, url],
             text=True,
-            timeout=30,
+            timeout=20,
         )
         return out
 
@@ -111,12 +121,17 @@ def collect_data(username: str) -> dict:
         years = list(range(end_y - 3, end_y + 1))
 
     all_days: dict[str, tuple[int, int]] = {}
-    for y in years:
-        url = f"https://github.com/users/{username}/contributions?from={y}-01-01&to={y}-12-31"
-        try:
-            all_days.update(parse_contributions_html(fetch_url(url)))
-        except Exception:
-            continue
+    urls = [
+        f"https://github.com/users/{username}/contributions?from={y}-01-01&to={y}-12-31"
+        for y in years
+    ]
+    with ThreadPoolExecutor(max_workers=min(8, max(1, len(urls)))) as pool:
+        futures = [pool.submit(fetch_url, url) for url in urls]
+        for fut in as_completed(futures):
+            try:
+                all_days.update(parse_contributions_html(fut.result()))
+            except Exception:
+                continue
     all_days.update(rolling)
 
     rolling_dates = sorted(rolling.keys())
