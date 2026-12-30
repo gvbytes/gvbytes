@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/contributions-3d.svg" alt="Gaurav's 3D GitHub Contributions" width="100%" />
+</p>
+
 _> I'm Gaurav
 
 I'm a cybersecurity undergrad at **IIT Kanpur** (`30`), focused on security research, vulnerability analysis, and building practical systems. Most of my time is spent on reverse engineering, threat modeling, AI security, and writing lightweight tools.
